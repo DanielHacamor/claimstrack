@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Activity, ChevronLeft, ChevronRight, Clock3, FileText, Home, Plus, Shield, Users } from 'lucide-react'
+import { Activity, ChevronLeft, ChevronRight, Clock3, FileText, Home, Plus, Settings, Shield, Users } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 
 const linkStyle = ({ isActive }) => `group flex items-center gap-3 rounded-lg border-l-[3px] px-3 py-2.5 text-sm transition ${
@@ -41,6 +41,7 @@ export default function Sidebar({ user, collapsed, onToggle }) {
           <NavLink to="/claims" className={`${linkStyle} ${collapsed ? 'justify-center px-0' : ''}`} title="All Claims"><Activity size={18}/>{!collapsed && <span>All Claims</span>}</NavLink>
           {user.role === 'admin' && <NavLink to="/admin/users" className={`${linkStyle} ${collapsed ? 'justify-center px-0' : ''}`} title="Manage Users"><Users size={18}/>{!collapsed && <span>Manage Users</span>}</NavLink>}
           {user.role === 'admin' && <NavLink to="/admin/policies" className={`${linkStyle} ${collapsed ? 'justify-center px-0' : ''}`} title="Manage Policies"><Shield size={18}/>{!collapsed && <span>Manage Policies</span>}</NavLink>}
+          {user.role === 'admin' && <NavLink to="/admin/settings/mail" className={`${linkStyle} ${collapsed ? 'justify-center px-0' : ''}`} title="Mail Settings"><Settings size={18}/>{!collapsed && <span>Mail Settings</span>}</NavLink>}
         </nav>
       </>}
 

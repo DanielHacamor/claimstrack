@@ -8,6 +8,7 @@ use App\Models\Document;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
+use App\Services\ClaimActivityNotifier;
 
 class DocumentController extends Controller
 {
@@ -17,7 +18,7 @@ class DocumentController extends Controller
         return response()->json(['success'=>true,'data'=>$claim->documents()->orderByDesc('id')->get(),'message'=>'Documents retrieved']);
     }
 
-    public function store(Request $request, Claim $claim)
+    public function store(Request $request, Claim $claim, ClaimActivityNotifier $notifier)
     {
         Gate::authorize('view', $claim);
         $request->validate(['file'=>'required|file|mimes:jpg,jpeg,png,pdf|max:5120']);
@@ -27,6 +28,12 @@ class DocumentController extends Controller
             'claim_id'=>$claim->id,'uploaded_by'=>$request->user()->id,'original_name'=>$uploaded->getClientOriginalName(),
             'file_path'=>$path,'mime_type'=>$uploaded->getMimeType(),'size'=>$uploaded->getSize()
         ]);
+        $notifier->notify(
+            $claim,
+            'Claim document uploaded',
+            "A supporting document ({$document->original_name}) was uploaded.",
+            $request->user()
+        );
         return response()->json(['success'=>true,'data'=>$document,'message'=>'Document uploaded'],201);
     }
 

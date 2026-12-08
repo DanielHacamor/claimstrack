@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowDownToLine, ArrowUpRight, BadgeCheck, Check, FileText, Flag, LayoutDashboard, Plus, Shield, Users, X } from 'lucide-react'
+import { AlertTriangle, ArrowDownToLine, ArrowUpRight, BadgeCheck, Check, FileText, Flag, LayoutDashboard, Plus, Shield, Users, X, Mail, Send } from 'lucide-react'
 import api from './api/client'
 import { useAuth } from './context/AuthContext'
 import Sidebar from './components/Sidebar'
@@ -382,6 +382,113 @@ function AdminPoliciesPage() {
   </>
 }
 
+function AdminMailSettingsPage() {
+  const [settings, setSettings] = useState({
+    enabled: false,
+    host: '',
+    port: 587,
+    encryption: 'tls',
+    username: '',
+    password: '',
+    from_address: '',
+    from_name: '',
+    password_configured: false,
+    configured: false,
+  })
+  const [testEmail, setTestEmail] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+
+  useEffect(() => {
+    api.get('/admin/settings/mail')
+      .then(response => setSettings(current => ({ ...current, ...response.data.data })))
+      .catch(requestError => setError(requestError.response?.data?.message || 'Mail settings could not be loaded.'))
+  }, [])
+
+  const save = async event => {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    setSaving(true)
+    try {
+      const { password, ...payload } = settings
+      const response = await api.put('/admin/settings/mail', payload.password_configured && !password ? { ...payload, password: '' } : settings)
+      setSettings(current => ({ ...current, ...response.data.data, password: '' }))
+      setNotice('SMTP settings saved securely.')
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'SMTP settings could not be saved.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const sendTest = async event => {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    setTesting(true)
+    try {
+      const response = await api.post('/admin/settings/mail/test', { email: testEmail })
+      setNotice(response.data.message)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Test email could not be sent.')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const update = event => {
+    const { name, value, checked, type } = event.target
+    setSettings(current => ({ ...current, [name]: type === 'checkbox' ? checked : value }))
+  }
+
+  return <>
+    <PageHeading title="Mail settings" description="Configure SMTP delivery for claim activity notifications."/>
+    {error && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+    {notice && <div role="status" className="mb-4 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div>}
+    <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)] items-start gap-5 max-lg:grid-cols-1">
+      <form onSubmit={save} className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Mail size={19}/></span><div><h2 className="m-0 text-base font-semibold text-gray-900">SMTP server</h2><p className="m-0 mt-1 text-xs text-gray-500">Credentials are encrypted in the database.</p></div></div>
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${settings.configured ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>{settings.configured ? 'Configured' : 'Not configured'}</span>
+        </div>
+        <label className="mb-5 flex items-center gap-3 rounded-lg bg-gray-50 p-4 text-sm font-medium text-gray-700"><input name="enabled" type="checkbox" checked={settings.enabled} onChange={update} className="size-4 accent-emerald-600"/> Enable transaction email notifications</label>
+        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+          <label className="text-sm font-medium text-gray-700">SMTP host<input name="host" required={settings.enabled} value={settings.host} onChange={update} placeholder="smtp.example.com" className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/></label>
+          <label className="text-sm font-medium text-gray-700">Port<input name="port" type="number" min="1" max="65535" required value={settings.port} onChange={update} className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/></label>
+          <label className="text-sm font-medium text-gray-700">Encryption<select name="encryption" value={settings.encryption} onChange={update} className="mt-1.5 block w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5"><option value="tls">TLS / STARTTLS</option><option value="ssl">SSL</option><option value="none">None</option></select></label>
+          <label className="text-sm font-medium text-gray-700">SMTP username<input name="username" value={settings.username} onChange={update} autoComplete="off" className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/></label>
+          <label className="text-sm font-medium text-gray-700">SMTP password<input name="password" type="password" value={settings.password} onChange={update} autoComplete="new-password" placeholder={settings.password_configured ? 'Saved securely; enter to replace' : 'SMTP password or app password'} className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/><span className="mt-1 text-xs font-normal text-gray-500">Leave blank to keep the current password.</span></label>
+          <label className="text-sm font-medium text-gray-700">From email<input name="from_address" type="email" required={settings.enabled} value={settings.from_address} onChange={update} placeholder="claims@example.com" className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/></label>
+          <label className="col-span-2 text-sm font-medium text-gray-700 max-sm:col-span-1">Sender name<input name="from_name" value={settings.from_name} onChange={update} placeholder="ClaimTrack" className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/></label>
+        </div>
+        <button disabled={saving} className="mt-6 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">{saving ? 'Saving…' : 'Save SMTP settings'}</button>
+      </form>
+
+      <div className="space-y-5">
+        <form onSubmit={sendTest} className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+          <span className="mb-3 grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Send size={18}/></span>
+          <h2 className="m-0 text-base font-semibold text-gray-900">Test delivery</h2>
+          <p className="mb-4 mt-2 text-sm leading-6 text-gray-500">Save enabled SMTP settings first, then send a test email to verify delivery.</p>
+          <label className="block text-sm font-medium text-gray-700">Test recipient<input type="email" required value={testEmail} onChange={event => setTestEmail(event.target.value)} placeholder="you@example.com" className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5"/></label>
+          <button disabled={testing || !settings.configured} className="mt-4 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">{testing ? 'Sending…' : 'Send test email'}</button>
+        </form>
+        <section className="rounded-xl border border-blue-100 bg-blue-50/60 p-5">
+          <h3 className="m-0 text-sm font-semibold text-gray-900">Who gets notified?</h3>
+          <ul className="mb-0 mt-3 space-y-2 pl-5 text-sm leading-6 text-gray-600">
+            <li>All admin users on claim submission, document upload, and status changes.</li>
+            <li>The customer associated with that claim on each claim activity.</li>
+            <li>The assigned officer on document uploads and status changes.</li>
+          </ul>
+          <p className="mb-0 mt-3 text-xs leading-5 text-gray-500">Notifications are queued. Keep a Laravel queue worker running to deliver them.</p>
+        </section>
+      </div>
+    </div>
+  </>
+}
+
 function App() {
   return <BrowserRouter><Routes>
     <Route path="/login" element={<LoginPage/>}/>
@@ -394,6 +501,7 @@ function App() {
       <Route path="/claims/new" element={<Protected roles={['customer','admin']}><NewClaim/></Protected>}/>
       <Route path="/admin/users" element={<Protected roles={['admin']}><AdminUsersPage/></Protected>}/>
       <Route path="/admin/policies" element={<Protected roles={['admin']}><AdminPoliciesPage/></Protected>}/>
+      <Route path="/admin/settings/mail" element={<Protected roles={['admin']}><AdminMailSettingsPage/></Protected>}/>
     </Route>
     <Route path="*" element={<Navigate to="/dashboard" replace/>}/>
   </Routes></BrowserRouter>

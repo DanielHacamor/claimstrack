@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Claim;
 use App\Models\Policy;
 use App\Services\ClaimStatusService;
+use App\Services\ClaimActivityNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -45,7 +46,7 @@ class ClaimController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, ClaimActivityNotifier $notifier)
     {
         $data=$request->validate([
             'policy_id'=>'required|exists:policies,id','incident_date'=>'required|date|before_or_equal:today',
@@ -60,6 +61,7 @@ class ClaimController extends Controller
             $claim->statusHistory()->create(['from_status'=>null,'to_status'=>'submitted','changed_by'=>$request->user()->id,'note'=>'Claim submitted']);
             return $claim;
         });
+        $notifier->notify($claim, 'New claim submitted', 'A new claim has been submitted.', $request->user(), false);
         return response()->json(['success'=>true,'data'=>$claim->load(['policy','customer','documents','statusHistory']),'message'=>'Claim submitted'],201);
     }
 
@@ -72,13 +74,13 @@ class ClaimController extends Controller
         return response()->json(['success'=>true,'data'=>$claim->load(['policy.customer','customer','officer','documents','statusHistory.changer']),'message'=>'Claim retrieved']);
     }
 
-    public function updateStatus(Request $request, Claim $claim, ClaimStatusService $service)
+    public function updateStatus(Request $request, Claim $claim, ClaimStatusService $service, ClaimActivityNotifier $notifier)
     {
         $data=$request->validate([
             'status'=>'required|in:under_review,need_info,approved,rejected,paid',
             'note'=>'nullable|string|max:5000'
         ]);
-        $claim=$service->update($claim,$data['status'],$data['note']??null,$request->user());
+        $claim=$service->update($claim,$data['status'],$data['note']??null,$request->user(),$notifier);
         return response()->json(['success'=>true,'data'=>$claim,'message'=>'Claim status updated']);
     }
 }
